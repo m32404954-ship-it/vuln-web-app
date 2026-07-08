@@ -16,13 +16,16 @@ Closed vulnerabilities relevant to this file:
 """
 
 import sqlite3
+import re
 
 from starlette.requests import Request
 from fastapi.responses import RedirectResponse, HTMLResponse, JSONResponse
 
 from app.db.session import get_db
 from app.core.security import hash_password, verify_password
-
+import secrets
+import time
+from fastapi.responses import HTMLResponse, RedirectResponse
 
 def signup(username: str, email: str, password: str):
     """Create a new user account.
@@ -156,3 +159,35 @@ def login(request: Request, username: str, password: str):
             content={"error": "Invalid username or password"},
             status_code=401,
         )
+
+
+
+def request_password_reset(email: str):
+    conn = get_db()
+    try:
+        user = conn.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()
+        if user:
+            token = secrets.token_urlsafe(32)
+            expires = time.time() + 3600  # 1 hour
+            conn.execute("INSERT INTO reset_tokens (token, user_id, expires_at) VALUES (?, ?, ?)", 
+                        (token, user["id"], expires))
+            conn.commit()
+            # Send email link here (use your mailer)
+        return HTMLResponse("<h3>If registered, reset link sent to email.</h3><a href='/login'>Back</a>")
+    finally:
+        conn.close()
+
+def reset_password(token: str, new_password: str):
+    conn = get_db()
+    try:
+        row = conn.execute("SELECT user_id FROM reset_tokens WHERE token=? AND expires_at > ? AND used=0", 
+                          (token, time.time())).fetchone()
+        if not row:
+            return HTMLResponse("<h3>Invalid/expired token</h3>")
+        hashed = hash_password(new_password)
+        conn.execute("UPDATE users SET password=? WHERE id=?", (hashed, row["user_id"]))
+        conn.execute("UPDATE reset_tokens SET used=1 WHERE token=?", (token,))
+        conn.commit()
+        return RedirectResponse("/login")
+    finally:
+        conn.close()

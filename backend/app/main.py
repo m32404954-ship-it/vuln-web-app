@@ -69,6 +69,7 @@ app.add_middleware(
 # Wire every @router.get/post in api/routes/auth.py into the app at /.
 app.include_router(router)
 
+
 # Mount static files. We split CSS and images under separate prefixes
 # rather than one big /static mount because it's slightly more explicit
 # about what's served, and lets us point each mount at exactly one folder.
@@ -91,3 +92,4 @@ if __name__ == "__main__":
     # 3001 is hardcoded so students don't need to set anything to get
     # started; override with PORT=<n> for e.g. cloud deploys.
     uvicorn.run(app, host="0.0.0.0", port=port)
+    

@@ -220,3 +220,35 @@ async def logout(request: Request):
     """
     request.session.clear()
     return RedirectResponse(url="/login", status_code=302)
+def _load_template(name: str) -> str:
+    with open(os.path.join(TEMPLATE_DIR, name), "r") as f:
+        return f.read()
+
+
+@router.get("/forgot-password")
+async def forgot_password_page(request: Request):
+    token = get_or_create_csrf_token(request)
+    page = _load_template("forgot-password.html").replace("{{csrf_token}}", html.escape(token))
+    return HTMLResponse(page)
+
+@router.post("/forgot-password")
+async def forgot_password_post(email: str = Form("")):
+    return auth_service.request_password_reset(email)
+
+
+
+@router.get("/reset-password")
+async def reset_page(token: str = ""):
+    page = _load_template("reset-password.html").replace("{{token}}", html.escape(token))
+    return HTMLResponse(page)
+
+@router.post("/reset-password")
+async def reset_post(token: str = Form(""), password: str = Form(""), confirm_password: str = Form("")):
+    if password != confirm_password:
+        return HTMLResponse("<h3>Passwords don't match</h3>")
+    return auth_service.reset_password(token, password)
+
+
+
+
+
